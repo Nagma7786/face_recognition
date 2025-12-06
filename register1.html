@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Automatic Attendance Monitoring</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        h1 {
+            color: #1e3c72;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .card h2 {
+            color: #1e3c72;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .video-section {
+            position: relative;
+        }
+
+        #videoFeed {
+            width: 100%;
+            border-radius: 10px;
+            background: #000;
+            min-height: 400px;
+            display: block;
+        }
+
+        .video-overlay {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+
+        .status-indicator.active {
+            background: #4caf50;
+        }
+
+        .status-indicator.inactive {
+            background: #f44336;
+            animation: none;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(30, 60, 114, 0.3);
+        }
+
+        .btn-danger {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-success {
+            background: #4caf50;
+            color: white;
+        }
+
+        .btn-warning {
+            background: #ff9800;
+            color: white;
+        }
+
+        .settings-group {
+            margin-bottom: 20px;
+        }
+
+        .settings-group label {
+            display: block;
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .settings-group input, .settings-group select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .settings-group input:focus, .settings-group select:focus {
+            outline: none;
+            border-color: #1e3c72;
+        }
+
+        .settings-group small {
+            color: #666;
+            display: block;
+            margin-top: 5px;
+            font-size: 12px;
+        }
+
+        .attendance-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .attendance-table th {
+            background: #f5f5f5;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            color: #333;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .attendance-table td {
+            padding: 12px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .attendance-table tr:hover {
+            background: #f9f9f9;
+        }
+
+        .time-badge {
+            background: #e3f2fd;
+            color: #1976d2;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-card h3 {
+            font-size: 2em;
+            margin-bottom: 5px;
+        }
+
+        .stat-card p {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        .log-entry {
+            padding: 10px;
+            background: #f9f9f9;
+            border-left: 4px solid #4caf50;
+            margin-bottom: 10px;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .log-entry.new {
+            background: #e8f5e9;
+            border-left-color: #4caf50;
+        }
+
+        .log-entry.duplicate {
+            background: #fff3e0;
+            border-left-color: #ff9800;
+        }
+
+        .log-entry.unknown {
+            background: #ffebee;
+            border-left-color: #f44336;
+        }
+
+        .log-container {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .cooldown-notice {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            color: #856404;
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 10px;
+            font-size: 13px;
+        }
+
+        .camera-setup {
+            background: #e3f2fd;
+            border: 2px solid #1976d2;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+
+        .camera-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .input-group input {
+            flex: 1;
+        }
+
+        .help-box {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .tab-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .tab-btn {
+            padding: 10px 20px;
+            background: #f0f0f0;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .tab-btn.active {
+            background: #1e3c72;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📹 Automatic Attendance System</h1>
+            <p class="subtitle">Real-time face recognition monitoring with IP Camera support</p>
+        </header>
+
+        <div class="main-grid">
+            <div class="card video-section">
+                <h2>
+                    <span class="status-indicator inactive" id="statusIndicator"></span>
+                    Live Camera Feed
+                </h2>
+
+                <!-- Camera Setup -->
+                <div class="camera-setup">
+                    <div class="camera-status">
+                        📷 Camera Source:
+                        <span id="cameraStatus" style="color: #f44336;">Not Connected</span>
+                    </div>
+                    
+                    <div class="tab-buttons">
+                        <button class="tab-btn active" onclick="switchCameraMode('webcam')">Webcam</button>
+                        <button class="tab-btn" onclick="switchCameraMode('ip')">IP Camera</button>
+                    </div>
+
+                    <div id="ipCameraSetup" style="display: none;">
+                        <div class="input-group">
+                            <input type="text" id="ipCameraUrl" placeholder="rtsp://username:password@ip:port/stream">
+                            <button class="btn btn-success" onclick="connectIPCamera()">Connect</button>
+                            <button class="btn btn-danger" onclick="disconnectIPCamera()">Disconnect</button>
+                        </div>
+                        <div class="help-box">
+                            <strong>IP Camera URL Examples:</strong><br>
+                            • RTSP: rtsp://admin:password@192.168.1.100:554/stream<br>
+                            • HTTP: http://192.168.1.100:8080/video<br>
+                            • Replace with your camera's actual IP and credentials
+                        </div>
+                    </div>
+                </div>
+
+                <img id="videoFeed" src="" alt="Camera Feed">
+                <div class="video-overlay" id="overlay">
+                    <span id="statusText">Stopped</span>
+                </div>
+                <div class="controls">
+                    <button class="btn btn-success" onclick="startMonitoring()" id="startBtn">▶️ Start Monitoring</button>
+                    <button class="btn btn-danger" onclick="stopMonitoring()" id="stopBtn" disabled>⏹️ Stop Monitoring</button>
+                </div>
+                <div class="cooldown-notice" id="cooldownNotice" style="display: none;">
+                    ⏳ Cooldown active - preventing duplicate entries
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>⚙️ Settings</h2>
+                <div class="settings-group">
+                    <label>Recognition Interval (seconds)</label>
+                    <input type="number" id="interval" value="3" min="1" max="60">
+                    <small>How often to check for faces</small>
+                </div>
+                <div class="settings-group">
+                    <label>Attendance Cooldown (minutes)</label>
+                    <input type="number" id="cooldown" value="30" min="1" max="1440">
+                    <small>Prevent duplicate entries within this time</small>
+                </div>
+                <button class="btn btn-primary" onclick="saveSettings()" style="width: 100%;">💾 Save Settings</button>
+            </div>
+        </div>
+
+        <div class="stats">
+            <div class="stat-card">
+                <h3 id="totalPresent">0</h3>
+                <p>Present Today</p>
+            </div>
+            <div class="stat-card">
+                <h3 id="totalRegistered">0</h3>
+                <p>Registered Faces</p>
+            </div>
+            <div class="stat-card">
+                <h3 id="detectionCount">0</h3>
+                <p>Detections</p>
+            </div>
+        </div>
+
+        <div class="main-grid">
+            <div class="card">
+                <h2>📋 Today's Attendance</h2>
+                <table class="attendance-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>First Seen</th>
+                            <th>Last Seen</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="attendanceTable">
+                        <tr>
+                            <td colspan="4" style="text-align: center; color: #999;">No attendance records yet</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="card">
+                <h2>📝 Recent Activity</h2>
+                <div class="log-container" id="activityLog">
+                    <p style="color: #999; text-align: center;">Waiting for activity...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:5000';
+        let monitoringInterval = null;
+        let isMonitoring = false;
+        let attendanceData = {};
+        let detectionCounter = 0;
+        let videoStream = null;
+        let cameraMode = 'webcam'; 
+        let ipCameraConnected = false;
+        let settings = {
+            interval: 3,
+            cooldown: 30
+        };
+
+        function switchCameraMode(mode) {
+            cameraMode = mode;
+            
+            
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+           
+            document.getElementById('ipCameraSetup').style.display = 
+                mode === 'ip' ? 'block' : 'none';
+            
+            
+            if (isMonitoring) {
+                stopMonitoring();
+            }
+            
+            addLog(`Switched to ${mode === 'ip' ? 'IP Camera' : 'Webcam'} mode`, 'new');
+        }
+
+        async function connectIPCamera() {
+            const url = document.getElementById('ipCameraUrl').value.trim();
+            
+            if (!url) {
+                alert('Please enter IP camera URL');
+                return;
+            }
+
+            addLog('Connecting to IP camera...', 'new');
+
+            try {
+                const response = await fetch(`${API_URL}/camera/connect`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: url })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    ipCameraConnected = true;
+                    document.getElementById('cameraStatus').textContent = 'IP Camera Connected';
+                    document.getElementById('cameraStatus').style.color = '#4caf50';
+                    addLog(`✓ IP Camera connected (${result.resolution})`, 'new');
+                } else {
+                    addLog(`✗ Failed to connect: ${result.message}`, 'unknown');
+                    alert(result.message);
+                }
+            } catch (error) {
+                addLog('Connection error: ' + error.message, 'unknown');
+                alert('Failed to connect to IP camera');
+            }
+        }
+
+        async function disconnectIPCamera() {
+            try {
+                await fetch(`${API_URL}/camera/disconnect`, {
+                    method: 'POST'
+                });
+
+                ipCameraConnected = false;
+                document.getElementById('cameraStatus').textContent = 'Not Connected';
+                document.getElementById('cameraStatus').style.color = '#f44336';
+                document.getElementById('videoFeed').src = '';
+                addLog('IP Camera disconnected', 'unknown');
+
+                if (isMonitoring) {
+                    stopMonitoring();
+                }
+            } catch (error) {
+                console.error('Disconnect error:', error);
+            }
+        }
+
+        async function startMonitoring() {
+            settings.interval = parseInt(document.getElementById('interval').value);
+            settings.cooldown = parseInt(document.getElementById('cooldown').value);
+
+            
+            if (cameraMode === 'ip' && !ipCameraConnected) {
+                alert('Please connect to IP camera first');
+                return;
+            }
+
+            if (cameraMode === 'webcam') {
+                try {
+                    videoStream = await navigator.mediaDevices.getUserMedia({ 
+                        video: { width: 640, height: 480 } 
+                    });
+                    document.getElementById('cameraStatus').textContent = 'Webcam Active';
+                    document.getElementById('cameraStatus').style.color = '#4caf50';
+                } catch (error) {
+                    addLog('Failed to access webcam: ' + error.message, 'unknown');
+                    alert('Please allow webcam access to use this feature');
+                    return;
+                }
+            }
+            
+            isMonitoring = true;
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = false;
+            document.getElementById('statusIndicator').className = 'status-indicator active';
+            document.getElementById('statusText').textContent = 'Monitoring Active';
+
+            addLog(`System started monitoring (${cameraMode})`, 'new');
+            await loadRegisteredFaces();
+            await loadTodaysAttendance();
+            
+           
+            monitorCamera();
+            monitoringInterval = setInterval(monitorCamera, settings.interval * 1000);
+        }
+
+        function stopMonitoring() {
+            isMonitoring = false;
+            
+            if (monitoringInterval) {
+                clearInterval(monitoringInterval);
+            }
+            
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+                videoStream = null;
+            }
+            
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+            document.getElementById('statusIndicator').className = 'status-indicator inactive';
+            document.getElementById('statusText').textContent = 'Stopped';
+            
+            if (cameraMode === 'webcam') {
+                document.getElementById('cameraStatus').textContent = 'Not Connected';
+                document.getElementById('cameraStatus').style.color = '#f44336';
+                document.getElementById('videoFeed').src = '';
+            }
+            
+            addLog('System stopped monitoring', 'unknown');
+        }
+
+        async function monitorCamera() {
+            if (!isMonitoring) return;
+
+            try {
+                let frame = null;
+                
+                if (cameraMode === 'webcam') {
+                    if (!videoStream) return;
+                    frame = await captureFromWebcam();
+                    
+                    if (!frame) {
+                        addLog('Failed to capture frame', 'unknown');
+                        return;
+                    }
+
+                    
+                    const response = await fetch(`${API_URL}/recognize`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ image: frame })
+                    });
+
+                    const result = await response.json();
+                    processRecognitionResult(result);
+                    
+                } else if (cameraMode === 'ip') {
+                   
+                    const response = await fetch(`${API_URL}/recognize-from-camera`, {
+                        method: 'POST'
+                    });
+
+                    const result = await response.json();
+                    processRecognitionResult(result);
+                }
+                
+            } catch (error) {
+                console.error('Monitoring error:', error);
+                addLog('Error: ' + error.message, 'unknown');
+            }
+        }
+
+        function processRecognitionResult(result) {
+            if (result.success && result.faces.length > 0) {
+                detectionCounter++;
+                document.getElementById('detectionCount').textContent = detectionCounter;
+
+              
+                document.getElementById('videoFeed').src = result.image;
+
+               
+                for (const face of result.faces) {
+                    if (face.name !== 'Unknown') {
+                        markAttendance(face.name);
+                    } else {
+                        addLog('Unknown person detected', 'unknown');
+                    }
+                }
+            } else if (result.image) {
+                
+                document.getElementById('videoFeed').src = result.image;
+            }
+        }
+
+        async function captureFromWebcam() {
+            if (!videoStream) return null;
+
+            const video = document.createElement('video');
+            video.srcObject = videoStream;
+            video.autoplay = true;
+            
+            await new Promise(resolve => {
+                video.onloadedmetadata = resolve;
+            });
+
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0);
+            
+            return canvas.toDataURL('image/jpeg', 0.8);
+        }
+
+        async function markAttendance(name) {
+            try {
+                const response = await fetch(`${API_URL}/log-attendance`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        name: name,
+                        cooldown: settings.cooldown
+                    })
+                });
+
+                const result = await response.json();
+
+                if (response.status === 429) {
+                    document.getElementById('cooldownNotice').style.display = 'block';
+                    addLog(`${name} in cooldown (${result.minutes_remaining} min remaining)`, 'duplicate');
+                    setTimeout(() => {
+                        document.getElementById('cooldownNotice').style.display = 'none';
+                    }, 3000);
+                    
+                    if (attendanceData[name]) {
+                        attendanceData[name].lastSeen = new Date();
+                        updateAttendanceTable();
+                    }
+                    return;
+                }
+
+                if (result.success) {
+                    const now = new Date();
+                    
+                    if (result.is_new) {
+                        addLog(`✓ ${name} marked present`, 'new');
+                        attendanceData[name] = {
+                            firstSeen: now,
+                            lastSeen: now,
+                            count: 1
+                        };
+                    } else {
+                        addLog(`${name} attendance updated`, 'new');
+                        if (!attendanceData[name]) {
+                            attendanceData[name] = {
+                                firstSeen: now,
+                                lastSeen: now,
+                                count: 1
+                            };
+                        } else {
+                            attendanceData[name].lastSeen = now;
+                            attendanceData[name].count++;
+                        }
+                    }
+                    
+                    updateAttendanceTable();
+                }
+            } catch (error) {
+                console.error('Failed to log attendance:', error);
+                addLog('Failed to log attendance: ' + error.message, 'unknown');
+            }
+        }
+
+        function updateAttendanceTable() {
+            const tbody = document.getElementById('attendanceTable');
+            const entries = Object.entries(attendanceData);
+
+            if (entries.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #999;">No attendance records yet</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = entries.map(([name, data]) => `
+                <tr>
+                    <td><strong>${name}</strong></td>
+                    <td>${formatTime(data.firstSeen)}</td>
+                    <td>${formatTime(data.lastSeen)}</td>
+                    <td><span class="time-badge">Present</span></td>
+                </tr>
+            `).join('');
+
+            document.getElementById('totalPresent').textContent = entries.length;
+        }
+
+        function addLog(message, type = 'new') {
+            const logContainer = document.getElementById('activityLog');
+            const timestamp = new Date().toLocaleTimeString();
+            
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.textContent = `[${timestamp}] ${message}`;
+            
+            if (logContainer.firstChild?.tagName === 'P') {
+                logContainer.innerHTML = '';
+            }
+            
+            logContainer.insertBefore(entry, logContainer.firstChild);
+            
+            while (logContainer.children.length > 20) {
+                logContainer.removeChild(logContainer.lastChild);
+            }
+        }
+
+        async function loadRegisteredFaces() {
+            try {
+                const response = await fetch(`${API_URL}/faces`);
+                const result = await response.json();
+                
+                if (result.success) {
+                    document.getElementById('totalRegistered').textContent = result.total;
+                }
+            } catch (error) {
+                console.error('Error loading faces:', error);
+            }
+        }
+
+        async function loadTodaysAttendance() {
+            try {
+                const today = new Date().toISOString().split('T')[0];
+                const response = await fetch(`${API_URL}/attendance?date=${today}`);
+                const result = await response.json();
+                
+                if (result.success && result.records.length > 0) {
+                    result.records.forEach(record => {
+                        attendanceData[record.name] = {
+                            firstSeen: new Date(record.first_seen),
+                            lastSeen: new Date(record.last_seen),
+                            count: record.count || 1
+                        };
+                    });
+                    
+                    updateAttendanceTable();
+                    addLog(`Loaded ${result.records.length} existing attendance record(s)`, 'new');
+                }
+            } catch (error) {
+                console.error('Error loading attendance:', error);
+            }
+        }
+
+        function formatTime(date) {
+            return date.toLocaleTimeString('en-US', { 
+                hour: '2-digit', 
+                minute: '2-digit'
+            });
+        }
+
+        function saveSettings() {
+            settings.interval = parseInt(document.getElementById('interval').value);
+            settings.cooldown = parseInt(document.getElementById('cooldown').value);
+            
+            addLog(`Settings saved: ${settings.interval}s interval, ${settings.cooldown}min cooldown`, 'new');
+            
+            if (isMonitoring) {
+                stopMonitoring();
+                setTimeout(startMonitoring, 500);
+            }
+        }
+
+      
+        window.addEventListener('beforeunload', () => {
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+            }
+        });
+
+        
+        (async function() {
+            await loadRegisteredFaces();
+            await loadTodaysAttendance();
+        })();
+    </script>
+</body>
+</html>
